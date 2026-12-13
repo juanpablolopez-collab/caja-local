@@ -52,11 +52,13 @@
   .hint{background:#fff3bf;border-radius:10px;padding:10px;font-size:14px;margin-bottom:10px}
   .grupo{border-radius:14px;padding:10px 14px;margin:14px 0 8px;font-weight:750;display:flex;align-items:center;gap:8px}
   .grupo.flores{background:#ffdeeb;color:#a61e4d}.grupo.productos{background:#e5dbff;color:#5f3dc4}
+  .prod.ramo{border-left:6px solid #f08c00}.tag.ramo{background:#fff3bf;color:#b35c00}.grupo.ramos{background:#fff3bf;color:#b35c00}
+  .prod small.det{display:block;font-size:12px;line-height:1.3;margin:2px 0}
   @media(max-width:600px){body{font-size:15px;padding-bottom:env(safe-area-inset-bottom)}header{position:sticky;top:0;z-index:8;padding-top:max(10px,env(safe-area-inset-top))}header h1{font-size:17px}nav{top:56px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{white-space:nowrap;padding:10px 12px}main{padding:10px}.cols{grid-template-columns:1fr!important}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.prod{padding:12px 9px;min-height:86px}.card{padding:12px;margin-bottom:9px}table{font-size:13px}th,td{padding:7px 5px}.row>*{min-width:95px}.btn{padding:10px 12px}.login{margin:22px auto}}
 </style>
 </head>
 <body>
-<header><h1 id="titulo">🌷 Mi Local</h1><span id="quien"></span><button class="btn sec sm" id="salir" style="display:none">Salir</button></header>
+<header><h1 id="titulo">🌷 </h1><span id="quien"></span><button class="btn sec sm" id="salir" style="display:none">Salir</button></header>
 <nav id="nav" style="display:none"></nav>
 <main id="main"></main>
 <div id="modal"></div>
@@ -64,10 +66,14 @@
 <script>
 /* ============ DATOS ============ */
 const KEY='floresbelleza_v1';
-const vacio=()=>({config:{tienda:'Mi Local',pinDuena:'1234'},products:[],movements:[],sales:[],expenses:[],staff:[],payments:[],withdrawals:[],facturas:[],seasons:[]});
+const vacio=()=>({config:{tienda:'',pinDuena:'1234'},products:[],movements:[],sales:[],expenses:[],staff:[],payments:[],withdrawals:[],facturas:[],seasons:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||vacio()}catch(e){S=vacio()}
-function migrar(){(S.products||[]).forEach(p=>{if(p.tipo!=='flor')p.tipo='producto'});S.facturas=S.facturas||[];if(!S.seasons)S.seasons=TEMPORADAS_BASE.map(t=>({...t,activa:true}))}
+function migrar(){(S.products||[]).forEach(p=>{if(p.tipo!=='flor'&&p.tipo!=='ramo')p.tipo='producto'});S.facturas=S.facturas||[];if(!S.seasons)S.seasons=TEMPORADAS_BASE.map(t=>({...t,activa:true}));
+  if((S.config.tempVer||1)<2){ // temporadas de Popayán y notas nuevas
+    TEMPORADAS_BASE.forEach(t=>{const e=S.seasons.find(x=>x.nombre===t.nombre||(t.regla&&x.regla===t.regla));if(!e)S.seasons.push({...t,activa:true});else if(NOTAS_VIEJAS.includes(e.nota)){e.nota=t.nota;e.avisar=t.avisar}});S.config.tempVer=2}
+  if(S.config.whatsapp==null)S.config.whatsapp="";
+}
 const guardar=()=>localStorage.setItem(KEY,JSON.stringify(S));
 let U=null;
 let vista='vender', carrito=[];
@@ -82,7 +88,14 @@ const num=v=>{const n=parseFloat(String(v).replace(/[^\d.,-]/g,'').replace(/\./g
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=id=>S.products.find(p=>p.id===id);
 const esDuena=()=>U&&U.rol==='duena';
-const unidad=p=>p.tipo==='flor'?'flores':'und';
+const unidad=p=>p.tipo==='flor'?'flores':p.tipo==='ramo'?'ramos':'und';
+const grupoDe=p=>p.tipo==='flor'?'flor':p.tipo==='ramo'?'ramo':'producto';
+/* Ramos: se arman con flores (y productos) del inventario según su receta */
+function costoRamo(p){return (p.receta||[]).reduce((a,r)=>{const q=P(r.id);return a+(q?q.costo*r.cant:0)},0)+(p.extra||0)}
+function stockRamo(p){let m=Infinity;(p.receta||[]).forEach(r=>{const q=P(r.id);m=Math.min(m,q&&q.activo!==false&&r.cant>0?Math.floor(Math.max(0,q.stock)/r.cant):0)});return isFinite(m)?m:0}
+function detalleRamo(p){return (p.receta||[]).map(r=>{const q=P(r.id);return q?r.cant+' '+q.nombre:''}).filter(Boolean).join(' · ')}
+const hay=p=>p.tipo==='ramo'?stockRamo(p):p.stock;
+function porNombre(n){n=String(n).toLowerCase().trim();return S.products.find(p=>p.activo!==false&&p.nombre.toLowerCase().trim()===n)}
 function mov(tipo,p,cant,costo,nota){S.movements.push({id:uid(),t:Date.now(),dia:dia(),tipo,productId:p.id,nombre:p.nombre,cant,costo,nota:nota||'',por:U?U.nombre:''})}
 function modal(html){$('#modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)cerrar()"><div class="modal">${html}</div></div>`}
 function cerrar(){$('#modal').innerHTML=''}
@@ -105,8 +118,13 @@ function entrar(){
   if(u==='duena'){ if(pin!==S.config.pinDuena) return alert('PIN incorrecto'); U={rol:'duena',id:'duena',nombre:'Dueña'}; }
   else{ const s=S.staff.find(x=>x.id===u); if(!s||s.pin!==pin) return alert('PIN incorrecto'); U={rol:'empleada',id:s.id,nombre:s.nombre}; }
   $('#quien').textContent=(esDuena()?'👑 ':'🙋‍♀️ ')+U.nombre;$('#salir').style.display='';
-  carrito=[];ir('vender');
+  carrito=[];
+  if(pedidoPendiente){const no=[];pedidoPendiente.forEach(([n,q])=>{const p=porNombre(n);if(p)carrito.push({id:p.id,cant:Math.max(1,Math.round(q)||1),precio:p.precio});else no.push(n)});pedidoPendiente=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    setTimeout(()=>alert('📲 Pedido del catálogo cargado en la venta.'+(no.length?'\nNo encontré: '+no.join(', '):'')+'\nRevise y cobre cuando le paguen.'),200)}
+  ir('vender');
 }
+let pedidoPendiente=null;
+try{const m=location.hash.match(/pedido=([^&]+)/);if(m)pedidoPendiente=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
 $('#salir').onclick=()=>{if(carrito.length&&!confirm('Hay una venta sin cobrar. ¿Salir igual?'))return;carrito=[];pantallaLogin()};
 
 /* ============ NAVEGACIÓN ============ */
@@ -126,18 +144,18 @@ function vender(){
   $('#main').innerHTML=bannerAlertas()+`<div class="cols"><div>
     <div class="row" style="margin-bottom:8px"><input id="bv" placeholder="🔍 Buscar producto..." value="${esc(buscaV)}" oninput="buscaV=this.value;pintarProductos()">
     <select style="max-width:170px" onchange="filtroV=this.value;pintarProductos()">
-      <option value="todos">Todo · Flores y productos</option><option value="flor" ${filtroV==='flor'?'selected':''}>🌹 Flores</option><option value="producto" ${filtroV==='producto'?'selected':''}>🧴 Productos</option></select></div>
+      <option value="todos">Todo</option><option value="ramo" ${filtroV==='ramo'?'selected':''}>💐 Ramos</option><option value="flor" ${filtroV==='flor'?'selected':''}>🌹 Flores</option><option value="producto" ${filtroV==='producto'?'selected':''}>🧴 Productos</option></select></div>
     <div class="grid" id="gp"></div></div>
     <div class="card" id="carro"></div></div>`;
   pintarProductos();pintarCarrito();
 }
 function pintarProductos(){
   const q=buscaV.toLowerCase();
-  const l=S.products.filter(p=>p.activo!==false&&(filtroV==='todos'||(filtroV==='producto'?p.tipo!=='flor':p.tipo==='flor'))&&(!q||(p.nombre+' '+(p.categoria||'')).toLowerCase().includes(q)));
-  const flores=l.filter(p=>p.tipo==='flor'),productos=l.filter(p=>p.tipo!=='flor');
-  const boton=p=>`<button class="prod ${p.tipo}" onclick="agregar('${p.id}')"><b>${esc(p.nombre)}</b>
-    <span>${$$(p.precio)}</span><br><small class="${p.stock<=(p.minimo||0)?'alerta':''}">Quedan ${p.stock} ${unidad(p)}</small></button>`;
-  $('#gp').innerHTML=l.length?`${flores.length?`<h3 class="grupo flores" style="grid-column:1/-1">🌷 Flores <span class="muted">${flores.length}</span></h3>${flores.map(boton).join('')}`:''}${productos.length?`<h3 class="grupo productos" style="grid-column:1/-1">🧴 Productos <span class="muted">${productos.length}</span></h3>${productos.map(boton).join('')}`:''}`
+  const l=S.products.filter(p=>p.activo!==false&&(filtroV==='todos'||grupoDe(p)===filtroV)&&(!q||(p.nombre+' '+(p.categoria||'')).toLowerCase().includes(q)));
+  const boton=p=>{const h=hay(p),r=p.tipo==='ramo';return `<button class="prod ${p.tipo}" onclick="agregar('${p.id}')"><b>${esc(p.nombre)}</b>
+    <span>${$$(p.precio)}</span>${r?`<small class="det">${esc(detalleRamo(p))}</small>`:'<br>'}<small class="${h<=(r?0:(p.minimo||0))?'alerta':''}">${r?'Alcanzan flores para '+h:'Quedan '+h+' '+unidad(p)}</small></button>`};
+  const grupos=[['ramo','ramos','💐 Ramos'],['flor','flores','🌷 Flores sueltas'],['producto','productos','🧴 Productos']];
+  $('#gp').innerHTML=l.length?grupos.map(([g,c,t])=>{const x=l.filter(p=>grupoDe(p)===g);return x.length?`<h3 class="grupo ${c}" style="grid-column:1/-1">${t} <span class="muted">${x.length}</span></h3>${x.map(boton).join('')}`:''}).join('')
     :'<p class="muted">No hay productos. '+(esDuena()?'Agréguelos en 📦 Inventario.':'Pídale a la dueña que los agregue.')+'</p>';
 }
 function agregar(id){const l=carrito.find(x=>x.id===id);const p=P(id);if(l)l.cant++;else carrito.push({id,cant:1,precio:p.precio});pintarCarrito()}
@@ -162,13 +180,18 @@ function pintarCarrito(){
 }
 function cobrar(){
   if(!carrito.length)return;
-  const falta=carrito.filter(l=>P(l.id).stock<l.cant);
-  if(falta.length&&!confirm('Según el sistema no alcanza el inventario de: '+falta.map(l=>P(l.id).nombre).join(', ')+'.\n¿Vender igual? (conviene revisar el inventario)'))return;
+  const nec={};carrito.forEach(l=>{const p=P(l.id);if(p.tipo==='ramo')(p.receta||[]).forEach(r=>nec[r.id]=(nec[r.id]||0)+r.cant*l.cant);else nec[p.id]=(nec[p.id]||0)+l.cant});
+  const falta=Object.entries(nec).filter(([id,c])=>P(id)&&P(id).stock<c).map(([id])=>P(id).nombre);
+  if(falta.length&&!confirm('Según el sistema no alcanza el inventario de: '+falta.join(', ')+'.\n¿Vender igual? (conviene revisar el inventario)'))return;
   const sub=carrito.reduce((a,l)=>a+l.cant*l.precio,0);
   const total=$('#cf').value?num($('#cf').value):sub;
   let vend=U;
   if(esDuena()&&$('#cv').value!=='duena'){const s=S.staff.find(x=>x.id===$('#cv').value);vend={id:s.id,nombre:s.nombre}}
-  const items=carrito.map(l=>{const p=P(l.id);p.stock-=l.cant;mov('venta',p,-l.cant,p.costo,'');return{productId:p.id,nombre:p.nombre,tipo:p.tipo,cant:l.cant,precio:l.precio,costo:p.costo}});
+  const items=carrito.map(l=>{const p=P(l.id);
+    if(p.tipo==='ramo'){const rec=(p.receta||[]).map(r=>({id:r.id,cant:r.cant}));const costo=costoRamo(p);
+      rec.forEach(r=>{const q=P(r.id);if(q){q.stock-=r.cant*l.cant;mov('venta',q,-r.cant*l.cant,q.costo,'En ramo: '+p.nombre)}});
+      return{productId:p.id,nombre:p.nombre,tipo:'ramo',cant:l.cant,precio:l.precio,costo,receta:rec}}
+    p.stock-=l.cant;mov('venta',p,-l.cant,p.costo,'');return{productId:p.id,nombre:p.nombre,tipo:p.tipo,cant:l.cant,precio:l.precio,costo:p.costo}});
   S.sales.push({id:uid(),t:Date.now(),dia:dia(),items,subtotal:sub,total,pago:$('#cm').value,vendedoraId:vend.id,vendedora:vend.nombre,nota:$('#cn').value,registro:U.nombre});
   guardar();carrito=[];
   modal(`<h3>✅ Venta registrada</h3><p class="total">${$$(total)}</p><button class="btn" onclick="cerrar();vender()">Nueva venta</button>`);
@@ -178,28 +201,30 @@ function cobrar(){
 let filtroI='todos';
 function inventario(){
   const d=esDuena();
-  const l=S.products.filter(p=>p.activo!==false&&(filtroI==='todos'||(filtroI==='producto'?p.tipo!=='flor':p.tipo==='flor'))).sort((a,b)=>a.nombre.localeCompare(b.nombre));
-  const bajos=l.filter(p=>p.stock<=(p.minimo||0));
-  const valor=S.products.filter(p=>p.activo!==false).reduce((a,p)=>a+Math.max(0,p.stock)*p.costo,0);
+  const l=S.products.filter(p=>p.activo!==false&&(filtroI==='todos'||grupoDe(p)===filtroI)).sort((a,b)=>(a.tipo==='ramo')-(b.tipo==='ramo')||a.nombre.localeCompare(b.nombre));
+  const bajos=l.filter(p=>p.tipo!=='ramo'&&p.stock<=(p.minimo||0));
+  const valor=S.products.filter(p=>p.activo!==false&&p.tipo!=='ramo').reduce((a,p)=>a+Math.max(0,p.stock)*p.costo,0);
   $('#main').innerHTML=bannerAlertas()+`<div class="row" style="margin-bottom:10px">
-     ${d?'<button class="btn" onclick="formProducto()">＋ Producto nuevo</button>':''}
+     ${d?'<button class="btn" onclick="formProducto()">＋ Producto nuevo</button><button class="btn" style="background:#f08c00" onclick="formProducto(null,\'ramo\')">💐 Ramo nuevo</button>':''}
      
      ${d?'<button class="btn" onclick="formFactura()">🧾 Cargar factura</button>':''}
      <button class="btn sec" onclick="formEntrada()">📥 Llegó mercancía</button>
      <button class="btn mal" onclick="formMerma()">🥀 Registrar dañadas</button>
-     <select onchange="filtroI=this.value;inventario()"><option value="todos">Todo · Flores y productos</option><option value="flor" ${filtroI==='flor'?'selected':''}>🌷 Flores</option><option value="producto" ${filtroI==='producto'?'selected':''}>🧴 Productos</option></select></div>
+     <select onchange="filtroI=this.value;inventario()"><option value="todos">Todo</option><option value="ramo" ${filtroI==='ramo'?'selected':''}>💐 Ramos</option><option value="flor" ${filtroI==='flor'?'selected':''}>🌷 Flores</option><option value="producto" ${filtroI==='producto'?'selected':''}>🧴 Productos</option></select></div>
    ${bajos.length?`<div class="hint">⚠️ Poco inventario: ${bajos.map(p=>esc(p.nombre)+' ('+p.stock+')').join(', ')}</div>`:''}
    ${d?`<p class="muted">Valor del inventario (a costo): <b>${$$(valor)}</b></p>`:''}
    <div class="card" style="overflow:auto"><table><tr><th>Producto</th><th>Tipo</th><th class="num">Hay</th>${d?'<th class="num">Costo c/u</th>':''}<th class="num">Precio</th>${d?'<th class="num">Ganancia c/u</th><th></th>':''}</tr>
-   ${l.map(p=>`<tr><td><b>${esc(p.nombre)}</b><br><small class="muted">${esc(p.categoria||'')}${p.tipo==='flor'&&p.porPaquete?' · paquete de '+p.porPaquete:''}</small></td>
-     <td><span class="tag ${p.tipo}">${p.tipo==='flor'?'Flor':'Producto'}</span></td>
-     <td class="num ${p.stock<=(p.minimo||0)?'alerta':''}">${p.stock}</td>
-     ${d?`<td class="num">${$$(p.costo)}</td>`:''}<td class="num">${$$(p.precio)}</td>
-     ${d?`<td class="num">${$$(p.precio-p.costo)} <small class="muted">(${p.precio?Math.round((p.precio-p.costo)/p.precio*100):0}%)</small></td>
-     <td><button class="btn sec sm" onclick="formProducto('${p.id}')">Editar</button> <button class="btn sec sm" onclick="formAjuste('${p.id}')">Contar</button></td>`:''}</tr>`).join('')}
+   ${l.map(p=>{const r=p.tipo==='ramo',c=r?costoRamo(p):p.costo,h=hay(p);return `<tr><td><b>${esc(p.nombre)}</b><br><small class="muted">${r?esc(detalleRamo(p)):esc(p.categoria||'')}${p.tipo==='flor'&&p.porPaquete?' · paquete de '+p.porPaquete:''}</small></td>
+     <td><span class="tag ${p.tipo}">${r?'Ramo':p.tipo==='flor'?'Flor':'Producto'}</span></td>
+     <td class="num ${h<=(r?0:(p.minimo||0))?'alerta':''}">${h}${r?'<br><small class=muted>alcanzan</small>':''}</td>
+     ${d?`<td class="num">${$$(c)}</td>`:''}<td class="num">${$$(p.precio)}</td>
+     ${d?`<td class="num">${$$(p.precio-c)} <small class="muted">(${p.precio?Math.round((p.precio-c)/p.precio*100):0}%)</small></td>
+     <td><button class="btn sec sm" onclick="formProducto('${p.id}')">Editar</button> ${r?'':`<button class="btn sec sm" onclick="formAjuste('${p.id}')">Contar</button>`}</td>`:''}</tr>`}).join('')}
    </table>${l.length?'':'<p class="muted">Sin productos todavía.</p>'}</div>`;
 }
-function formProducto(id){
+let recetaTmp=[];
+function formProducto(id,tipo){
+  if(tipo==='ramo'||(id&&P(id).tipo==='ramo'))return formRamo(id);
   const p=id?P(id):{tipo:'flor',nombre:'',categoria:'',porPaquete:25,costoPaquete:0,costo:0,precio:0,minimo:10};
   modal(`<h3>${id?'Editar':'Nuevo'} producto</h3>
    <label>Tipo</label><select id="ft" onchange="tipoForm()"><option value="flor" ${p.tipo==='flor'?'selected':''}>🌹 Flores (llegan por paquetes)</option><option value="producto" ${p.tipo!=='flor'?'selected':''}>🧴 Producto (maquillaje, regalos u otros)</option></select>
@@ -216,6 +241,35 @@ function formProducto(id){
   tipoForm();
   ['#fpp','#fcp'].forEach(s=>$(s).oninput=calcCU);calcCU();
 }
+function formRamo(id){
+  const p=id?P(id):{tipo:'ramo',nombre:'',categoria:'Ramos',precio:0,extra:6000,receta:[],enCatalogo:true,ocasion:''};
+  recetaTmp=(p.receta||[]).map(r=>({...r}));
+  modal(`<h3>💐 ${id?'Editar':'Nuevo'} ramo</h3>
+   <label>Nombre del ramo</label><input id="rn" value="${esc(p.nombre)}" placeholder="Ej: Ramo 12 rosas rojas">
+   <label>Para qué ocasión (se ve en el catálogo)</label><input id="ro" value="${esc(p.ocasion||'')}" placeholder="Ej: Amor, cumpleaños, grados">
+   <label>Qué lleva (flores y productos del inventario)</label><div id="rrec"></div>
+   <div class="row"><select id="radd">${S.products.filter(q=>q.activo!==false&&q.tipo!=='ramo').sort((a,b)=>(a.tipo!=='flor')-(b.tipo!=='flor')||a.nombre.localeCompare(b.nombre)).map(q=>`<option value="${q.id}">${q.tipo==='flor'?'🌹':'🧴'} ${esc(q.nombre)}</option>`).join('')}</select>
+     <button class="btn sec" style="flex:0 0 auto" onclick="const v=$('#radd').value;if(!v)return;const e=recetaTmp.find(r=>r.id===v);if(e)e.cant++;else recetaTmp.push({id:v,cant:1});pintarReceta()">＋ Agregar</button></div>
+   <label>Papel, cinta, base, mano de obra (costo extra)</label><input id="rx" inputmode="numeric" value="${p.extra||0}" oninput="pintarReceta()">
+   <label>Precio de venta</label><input id="rp" inputmode="numeric" value="${p.precio||''}" oninput="pintarReceta()">
+   <p id="rres" class="hint" style="background:#fff3bf"></p>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rcat" style="width:auto" ${p.enCatalogo!==false?'checked':''}> Mostrar en el catálogo para clientes</label>
+   <br><div class="row">${id?`<button class="btn mal" onclick="borrarProducto('${id}')">Eliminar</button>`:''}<button class="btn sec" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarRamo('${id||''}')">Guardar</button></div>
+   <p class="muted">Al vender el ramo se descuentan solas las flores que lleva.</p>`);
+  pintarReceta();
+}
+function pintarReceta(){
+  $('#rrec').innerHTML=recetaTmp.length?`<table>${recetaTmp.map((r,i)=>{const q=P(r.id);return q?`<tr><td>${esc(q.nombre)}<br><small class=muted>${$$(q.costo)} c/u · hay ${q.stock}</small></td><td><div class="qty"><button onclick="recetaTmp[${i}].cant--;if(recetaTmp[${i}].cant<=0)recetaTmp.splice(${i},1);pintarReceta()">−</button><b style="min-width:26px;text-align:center">${r.cant}</b><button onclick="recetaTmp[${i}].cant++;pintarReceta()">+</button></div></td><td class="num">${$$(q.costo*r.cant)}</td></tr>`:''}).join('')}</table>`:'<p class="muted">Todavía no lleva nada. Escoja abajo y toque “Agregar”.</p>';
+  const x=num($('#rx').value),pr=num($('#rp').value),c=costoRamo({receta:recetaTmp,extra:x});
+  $('#rres').innerHTML=`Costo del ramo: <b>${$$(c)}</b> · Precio sugerido (x2,2): <b>${$$(Math.ceil(c*2.2/1000)*1000)}</b>${pr?`<br>Con su precio gana <b>${$$(pr-c)}</b> (${Math.round((pr-c)/pr*100)}%)`:''}`;
+}
+function guardarRamo(id){
+  const nombre=$('#rn').value.trim();if(!nombre)return alert('Ponga el nombre');if(!recetaTmp.length)return alert('Agregue al menos una flor');
+  const d={tipo:'ramo',nombre,categoria:'Ramos',ocasion:$('#ro').value.trim(),receta:recetaTmp.map(r=>({...r})),extra:num($('#rx').value),precio:num($('#rp').value),enCatalogo:$('#rcat').checked,minimo:0};
+  d.costo=costoRamo(d);if(!d.precio)d.precio=Math.ceil(d.costo*2.2/1000)*1000;
+  if(id)Object.assign(P(id),d);else S.products.push({id:uid(),stock:0,activo:true,...d});
+  guardar();cerrar();inventario();
+}
 function tipoForm(){const f=$('#ft').value==='flor';$('#ff').style.display=f?'':'none';$('#fk').style.display=f?'none':''}
 function calcCU(){const pp=num($('#fpp').value),cp=num($('#fcp').value);$('#fcu').textContent=pp?'Cada flor le cuesta: '+$$(cp/pp):''}
 function guardarProducto(id){
@@ -227,7 +281,7 @@ function guardarProducto(id){
   guardar();cerrar();inventario();
 }
 function borrarProducto(id){if(!confirm('¿Eliminar este producto? Su historial de ventas se conserva.'))return;P(id).activo=false;guardar();cerrar();inventario()}
-const opcionesProd=()=>S.products.filter(p=>p.activo!==false).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<option value="${p.id}">${esc(p.nombre)} (hay ${p.stock})</option>`).join('');
+const opcionesProd=()=>S.products.filter(p=>p.activo!==false&&p.tipo!=='ramo').sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<option value="${p.id}">${esc(p.nombre)} (hay ${p.stock})</option>`).join('');
 function formEntrada(){
   if(!S.products.some(p=>p.activo!==false))return alert('Primero cree los productos.');
   modal(`<h3>📥 Llegó mercancía</h3><label>Producto</label><select id="ep" onchange="entradaCampos()">${opcionesProd()}</select><div id="ec"></div>
@@ -311,7 +365,7 @@ function calcular(desde,hasta){
   const pagos=S.payments.filter(en);const totPagos=pagos.reduce((a,g)=>a+g.monto,0);
   const retiros=S.withdrawals.filter(en);const totRetiros=retiros.reduce((a,g)=>a+g.monto,0);
   const porPago={};ventas.forEach(v=>porPago[v.pago]=(porPago[v.pago]||0)+v.total);
-  const porTipo={flor:0,producto:0};ventas.forEach(v=>{const s=v.subtotal||1;v.items.forEach(i=>{const t=i.tipo==='flor'?'flor':'producto';porTipo[t]+=i.cant*i.precio*v.total/s})});
+  const porTipo={flor:0,producto:0,ramo:0};ventas.forEach(v=>{const s=v.subtotal||1;v.items.forEach(i=>{const t=i.tipo==='flor'||i.tipo==='ramo'?i.tipo:'producto';porTipo[t]+=i.cant*i.precio*v.total/s})});
   const porVend={};ventas.forEach(v=>{const k=v.vendedoraId;porVend[k]=porVend[k]||{nombre:v.vendedora,total:0,n:0,dias:new Set()};porVend[k].total+=v.total;porVend[k].n++;porVend[k].dias.add(v.dia)});
   const ef=arr=>arr.filter(g=>g.pago==='Efectivo').reduce((a,g)=>a+g.monto,0);
   const efectivo=(porPago['Efectivo']||0)-ef(gastos)-ef(pagos)-ef(retiros);
@@ -351,7 +405,7 @@ function reportes(){
       <p id="dif"></p>
       <button class="btn sec sm" onclick="formRetiro()">👑 Registrar retiro de la dueña</button></div>
     <div class="card"><h3 style="margin-top:0">Por tipo</h3><table>
-      <tr><td>🌹 Flores</td><td class="num">${$$(r.porTipo.flor)}</td></tr><tr><td>💄 Productos</td><td class="num">${$$(r.porTipo.producto)}</td></tr></table>
+      <tr><td>💐 Ramos</td><td class="num">${$$(r.porTipo.ramo)}</td></tr><tr><td>🌹 Flores sueltas</td><td class="num">${$$(r.porTipo.flor)}</td></tr><tr><td>💄 Productos</td><td class="num">${$$(r.porTipo.producto)}</td></tr></table>
       <h3>Más vendidos</h3><table>${topL.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="num">${v.c}</td><td class="num">${$$(v.t)}</td></tr>`).join('')||'<tr><td class="muted">—</td></tr>'}</table></div>
    </div>
    <div class="card"><h3 style="margin-top:0">👩 Lo que vendió cada una</h3><table><tr><th>Quién</th><th class="num">Ventas</th><th class="num">Vendido</th><th class="num">Días</th><th class="num">Le toca</th><th class="num">Ya pagado</th></tr>
@@ -370,7 +424,7 @@ function reportes(){
 }
 function anular(id){
   const v=S.sales.find(x=>x.id===id);if(!confirm('¿Anular esta venta de '+$$(v.total)+'? Los productos vuelven al inventario.'))return;
-  v.anulada=true;v.items.forEach(i=>{const p=P(i.productId);if(p){p.stock+=i.cant;mov('ajuste',p,i.cant,i.costo,'Venta anulada')}});guardar();reportes();
+  v.anulada=true;v.items.forEach(i=>{if(i.receta){i.receta.forEach(r=>{const q=P(r.id);if(q){q.stock+=r.cant*i.cant;mov('ajuste',q,r.cant*i.cant,q.costo,'Venta anulada (ramo '+i.nombre+')')}});return}const p=P(i.productId);if(p){p.stock+=i.cant;mov('ajuste',p,i.cant,i.costo,'Venta anulada')}});guardar();reportes();
 }
 function formRetiro(){
   modal(`<h3>👑 Retiro de la dueña</h3><p class="muted">Plata que usted saca del negocio para usted.</p>
@@ -455,13 +509,21 @@ function misventas(){
 function ajustes(){
   $('#main').innerHTML=`<div class="card"><h3 style="margin-top:0">Mi negocio</h3><label>Nombre del local</label><input id="an" value="${esc(S.config.tienda)}">
    <label>Nuevo PIN de la dueña</label><input id="apn" type="password" inputmode="numeric" placeholder="Dejar vacío para no cambiar">
+   <label>WhatsApp del local (donde llegan los pedidos del catálogo)</label><input id="awa" inputmode="numeric" value="${esc(S.config.whatsapp||'')}" placeholder="573001234567">
    <br><br><button class="btn" onclick="guardarAjustes()">Guardar</button></div>
+   <div class="card"><h3 style="margin-top:0">💐 Catálogo para clientes</h3><p class="muted">Los clientes ven ramos y productos, arman su pedido y se lo mandan por WhatsApp. El mensaje trae un enlace: ábralo aquí y el pedido queda cargado en Vender. <b>No muestra costos.</b></p>
+   <div class="row"><a class="btn" href="catalogo.html" target="_blank" style="text-align:center;text-decoration:none">👁 Ver catálogo</a><button class="btn sec" onclick="exportarCatalogo()">⬇ Descargar catalogo.json</button><button class="btn sec" onclick="ramosEjemplo()">💐 Cargar ramos de ejemplo</button></div>
+   <p class="muted">Para actualizar los precios del catálogo publicado: descargue <b>catalogo.json</b> y súbalo al repositorio (o pídamelo).</p></div>
    <div class="card"><h3 style="margin-top:0">💾 Copia de seguridad</h3><p class="muted">Los datos se guardan en ESTE navegador de ESTE equipo. Descargue una copia cada semana para no perder nada.</p>
    <div class="row"><button class="btn ok" onclick="descargar('respaldo_'+dia()+'.json',JSON.stringify(S),'application/json')">⬇ Descargar copia</button>
    <label class="btn sec" style="text-align:center;margin:0">⬆ Restaurar copia<input type="file" accept=".json" style="display:none" onchange="restaurar(this.files[0])"></label></div></div>
    <div class="card"><h3 style="margin-top:0">Datos de prueba</h3><div class="row"><button class="btn sec" onclick="demo()">Cargar ejemplo</button><button class="btn mal" onclick="borrarTodo()">Borrar todo</button></div></div>`;
 }
-function guardarAjustes(){const p=$('#apn').value.trim();if(p&&p.length<4)return alert('Mínimo 4 números');S.config.tienda=$('#an').value.trim()||'Mi Local';if(p)S.config.pinDuena=p;guardar();$('#titulo').textContent='🌷 '+S.config.tienda;alert('Guardado')}
+function exportarCatalogo(){
+  const items=S.products.filter(p=>p.activo!==false&&p.enCatalogo!==false&&(p.tipo==='ramo'||p.tipo==='producto'||p.enCatalogo)).map(p=>({nombre:p.nombre,tipo:p.tipo,precio:p.precio,categoria:p.categoria||'',ocasion:p.ocasion||'',detalle:p.tipo==='ramo'?detalleRamo(p):'',foto:p.foto||''}));
+  descargar('catalogo.json',JSON.stringify({tienda:S.config.tienda,whatsapp:S.config.whatsapp||'',actualizado:dia(),items},null,1),'application/json');
+}
+function guardarAjustes(){S.config.whatsapp=$('#awa').value.replace(/\D/g,'');const p=$('#apn').value.trim();if(p&&p.length<4)return alert('Mínimo 4 números');S.config.tienda=$('#an').value.trim()||'';if(p)S.config.pinDuena=p;guardar();$('#titulo').textContent='🌷 '+S.config.tienda;alert('Guardado')}
 function borrarTodo(){if(confirm('¿Borrar TODO? Esto no se puede deshacer. Descargue una copia antes.')&&prompt('Escriba BORRAR para confirmar')==='BORRAR'){S=vacio();guardar();pantallaLogin()}}
 function restaurar(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products)throw 0;if(confirm('¿Reemplazar los datos actuales con esta copia?')){S={...vacio(),...d};migrar();guardar();alert('Copia restaurada');pantallaLogin()}}catch(e){alert('Archivo no válido')}};r.readAsText(f)}
 /* ============ FACTURAS (escanear y cargar al inventario) ============ */
@@ -560,22 +622,34 @@ function guardarFactura(){
 function nthDiaSemana(y,mes,dSem,n){ // n>0: n-ésimo; n=-1: último
   if(n<0){const d=new Date(y,mes,0);while(d.getDay()!==dSem)d.setDate(d.getDate()-1);return d}
   const d=new Date(y,mes-1,1);while(d.getDay()!==dSem)d.setDate(d.getDate()+1);d.setDate(d.getDate()+7*(n-1));return d}
+function pascua(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dd=((h+l-7*m+114)%31)+1;return new Date(y,mes-1,dd)}
 function fechaTemporada(t,y){
-  if(t.regla==='madre')return nthDiaSemana(y,5,0,-1);       // Colombia: último domingo de mayo
+  if(t.regla==='madre')return nthDiaSemana(y,5,0,2);        // Colombia: segundo domingo de mayo
+  if(t.regla==='pascua'){const d=pascua(y);d.setDate(d.getDate()+(t.desplazar||0));return d}
   if(t.regla==='amistad')return nthDiaSemana(y,9,6,3);      // Colombia: tercer sábado de septiembre
   if(t.regla==='padre')return nthDiaSemana(y,6,0,3);        // tercer domingo de junio
   return new Date(y,t.mes-1,t.dia);
 }
 function proximaFecha(t){const hoy=new Date();hoy.setHours(0,0,0,0);let d=fechaTemporada(t,hoy.getFullYear());if(d<hoy)d=fechaTemporada(t,hoy.getFullYear()+1);return d}
 const diasHasta=d=>{const h=new Date();h.setHours(0,0,0,0);return Math.round((d-h)/864e5)};
+const NOTAS_VIEJAS=['Rosas rojas, peluches, chocolates','Rosas, girasoles, detalles','La temporada más fuerte: rosas, arreglos, maquillaje, kits de regalo','Regalos, perfumes','Rosas, girasoles, peluches, chocolates','Ramos de grado, girasoles','Arreglos navideños, kits de regalo, maquillaje'];
 const TEMPORADAS_BASE=[
-  {nombre:'San Valentín',mes:2,dia:14,avisar:20,nota:'Rosas rojas, peluches, chocolates'},
-  {nombre:'Día de la Mujer',mes:3,dia:8,avisar:15,nota:'Rosas, girasoles, detalles'},
-  {nombre:'Día de la Madre',regla:'madre',avisar:25,nota:'La temporada más fuerte: rosas, arreglos, maquillaje, kits de regalo'},
-  {nombre:'Día del Padre',regla:'padre',avisar:15,nota:'Regalos, perfumes'},
-  {nombre:'Amor y Amistad',regla:'amistad',avisar:20,nota:'Rosas, girasoles, peluches, chocolates'},
-  {nombre:'Grados (diciembre)',mes:12,dia:5,avisar:15,nota:'Ramos de grado, girasoles'},
-  {nombre:'Navidad',mes:12,dia:24,avisar:20,nota:'Arreglos navideños, kits de regalo, maquillaje'},
+  {nombre:'San Valentín',mes:2,dia:14,avisar:20,nota:'Cada año más fuerte en Colombia (por redes). Rosas rojas, combos ramo + peluche + chocolates. Pida rosas con 2 semanas: suben de precio.'},
+  {nombre:'Día de la Mujer',mes:3,dia:8,avisar:15,nota:'Ramos pequeños y detalles para empresas y oficinas. Girasoles, gerberas, 1 rosa + chocolate. Ofrezca pedidos por cantidad.'},
+  {nombre:'Flores amarillas (21 de marzo)',mes:3,dia:21,avisar:12,nota:'Tendencia de TikTok: regalar flores amarillas. Girasoles, astromelias y gerberas amarillas. Publique en Instagram/WhatsApp una semana antes.'},
+  {nombre:'Semana Santa en Popayán',regla:'pascua',desplazar:-7,avisar:30,nota:'Domingo de Ramos. Procesiones (patrimonio UNESCO): las andas se adornan con flores. Mucha demanda de flores blancas (lirios, rosas, claveles, nube) y para altares e iglesias. Haga pedido grande al proveedor; ciudad llena de turistas.'},
+  {nombre:'Día de la Secretaria',mes:4,dia:26,avisar:10,nota:'Detalles para oficinas: ramo pequeño, kit de crema o labial. Venda a jefes/empresas del centro de Popayán.'},
+  {nombre:'Día de la Madre',regla:'madre',avisar:25,nota:'LA temporada más fuerte del año (2.º domingo de mayo). Rosas, ramos mixtos, arreglos, combos con maquillaje, perfume y crema. Contrate ayuda extra, reciba pedidos con anticipo y tenga domicilios.'},
+  {nombre:'Día del Maestro',mes:5,dia:15,avisar:10,nota:'Detalles pequeños que piden los papás: 1 rosa, ramito de claveles, chocolates.'},
+  {nombre:'Día del Padre',regla:'padre',avisar:15,nota:'Más regalo que flor: perfumes, kits, chocolates. Ofrezca ancheta/combo.'},
+  {nombre:'Grados (mitad de año)',mes:6,dia:20,avisar:15,nota:'Grados de universidades (Unicauca, FUP, Colegio Mayor…). Ramos de grado con girasoles y rosas blancas.'},
+  {nombre:'Amor y Amistad',regla:'amistad',avisar:20,nota:'Tercer sábado de septiembre. Rosas, girasoles, peluches, chocolates, combos. Mucho detalle pequeño.'},
+  {nombre:'Flores amarillas (21 de septiembre)',mes:9,dia:21,avisar:12,nota:'Se repite la tendencia de flores amarillas. Ramos de girasoles listos y foto en redes.'},
+  {nombre:'Halloween',mes:10,dia:31,avisar:12,nota:'Dulces, maquillaje de fantasía (pintucaritas, escarcha). Pocas flores.'},
+  {nombre:'Día de los difuntos',mes:11,dia:2,avisar:10,nota:'1 y 2 de noviembre la gente lleva flores al cementerio. Claveles, crisantemos, ramos sencillos y baratos en cantidad.'},
+  {nombre:'Grados (diciembre)',mes:12,dia:5,avisar:20,nota:'Grados de colegios (calendario A) y universidades. Ramos de grado, girasoles, rosas blancas, peluche con birrete.'},
+  {nombre:'Velitas',mes:12,dia:7,avisar:7,nota:'Noche de velitas: arreglos con velas, decoración navideña.'},
+  {nombre:'Navidad y Año Nuevo',mes:12,dia:24,avisar:20,nota:'Arreglos navideños (rojo, blanco, follaje), kits de regalo, maquillaje, perfumes. Para 31: flores amarillas = buena suerte.'},
 ];
 function ventasDiarias(p,dias){const desde=dia(Date.now()-dias*864e5);let c=0;S.sales.forEach(v=>{if(!v.anulada&&v.dia>=desde)v.items.forEach(i=>{if(i.id===p.id||i.productId===p.id)c+=i.cant})});return c/dias}
 function estadoStock(p){
@@ -588,7 +662,7 @@ function estadoStock(p){
 function alertas(){
   const out=[];
   (S.seasons||[]).filter(t=>t.activa!==false).forEach(t=>{const d=proximaFecha(t),n=diasHasta(d);if(n<=(t.avisar||15))out.push({tipo:'temp',n,txt:`🎉 <b>${esc(t.nombre)}</b> es ${n===0?'<b>HOY</b>':n===1?'<b>mañana</b>':'en <b>'+n+' días</b>'} (${d.toLocaleDateString('es-CO',{day:'numeric',month:'long'})}). ${n>3?'¡Haga el pedido a los proveedores!':'Revise que tenga todo listo.'} ${t.nota?'<br><small>'+esc(t.nota)+'</small>':''}`})});
-  S.products.filter(p=>p.activo!==false).forEach(p=>{const e=estadoStock(p);if(e.bajo)out.push({tipo:'stock',n:e.quedan,txt:`${p.tipo==='flor'?'🌷':'🧴'} <b>${esc(p.nombre)}</b>: quedan ${p.stock} ${unidad(p)}${isFinite(e.quedan)?' (alcanza ~'+Math.max(0,Math.floor(e.quedan))+' días)':''}${e.pedir?' → pedir <b>'+e.pedir+' '+(p.tipo==='flor'&&p.porPaquete?'paquetes':'und')+'</b>':''}`})});
+  S.products.filter(p=>p.activo!==false&&p.tipo!=='ramo').forEach(p=>{const e=estadoStock(p);if(e.bajo)out.push({tipo:'stock',n:e.quedan,txt:`${p.tipo==='flor'?'🌷':'🧴'} <b>${esc(p.nombre)}</b>: quedan ${p.stock} ${unidad(p)}${isFinite(e.quedan)?' (alcanza ~'+Math.max(0,Math.floor(e.quedan))+' días)':''}${e.pedir?' → pedir <b>'+e.pedir+' '+(p.tipo==='flor'&&p.porPaquete?'paquetes':'und')+'</b>':''}`})});
   return out.sort((a,b)=>a.n-b.n);
 }
 function bannerAlertas(){
@@ -599,7 +673,7 @@ function bannerAlertas(){
 }
 function vendidosPor(tipo,dias){
   const desde=dia(Date.now()-dias*864e5),m={};
-  S.sales.forEach(v=>{if(v.anulada||v.dia<desde)return;const s=v.subtotal||1;v.items.forEach(i=>{const t=i.tipo==='flor'?'flor':'producto';if(t!==tipo)return;const k=i.nombre;m[k]=m[k]||{c:0,t:0,g:0};m[k].c+=i.cant;const val=i.cant*i.precio*v.total/s;m[k].t+=val;m[k].g+=val-i.cant*(i.costo||0)})});
+  S.sales.forEach(v=>{if(v.anulada||v.dia<desde)return;const s=v.subtotal||1;v.items.forEach(i=>{const t=i.tipo==='flor'||i.tipo==='ramo'?'flor':'producto';if(t!==tipo)return;const k=i.nombre;m[k]=m[k]||{c:0,t:0,g:0};m[k].c+=i.cant;const val=i.cant*i.precio*v.total/s;m[k].t+=val;m[k].g+=val-i.cant*(i.costo||0)})});
   return Object.entries(m).sort((a,b)=>b[1].c-a[1].c);
 }
 let topDias=30;
@@ -674,9 +748,36 @@ function demo(){
     {nombre:'Valentina (ejemplo)',pin:'3333',pago:'fijo',valor:0}
   ];
   chicas.forEach(c=>{if(!S.staff.some(s=>s.pin===c.pin))S.staff.push({id:uid(),activa:true,...c})});
+  const nr=ramosEjemplo(true);
   guardar();
-  alert('Listo: 9 flores, 12 productos y 3 empleadas de ejemplo.\n\nPINs:\n• Dueña: '+(S.config.pinDuena==='1234'?'1234':'(el suyo)')+'\n• Laura: 1111 (pago por día)\n• Camila: 2222 (10% comisión)\n• Valentina: 3333 (sueldo fijo)');
+  alert('Listo: flores, productos, '+nr+' ramos y 3 empleadas de ejemplo.\n\nPINs:\n• Dueña: '+(S.config.pinDuena==='1234'?'1234':'(el suyo)')+'\n• Laura: 1111 (pago por día)\n• Camila: 2222 (10% comisión)\n• Valentina: 3333 (sueldo fijo)');
   if(U)ir('inventario');else pantallaLogin();
+}
+
+/* Ramos prototipo: [nombre, ocasión, [[insumo,cant],...], extra (papel/cinta/mano de obra), precio (0 = sugerido x2,2)] */
+const RAMOS_BASE=[
+  ['Detalle 1 rosa + chocolates','Amor y amistad, cumpleaños',[['Rosa roja',1],['Follaje / eucalipto',1],['Chocolates caja x6',1]],2500,25000],
+  ['Ramo 6 rosas rojas','Amor',[['Rosa roja',6],['Follaje / eucalipto',2]],5000,0],
+  ['Ramo 12 rosas rojas','Amor, San Valentín, aniversario',[['Rosa roja',12],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo buchón 24 rosas','Amor, pedida de mano',[['Rosa roja',24],['Follaje / eucalipto',4]],12000,0],
+  ['Combo amor: 12 rosas + peluche + chocolates','San Valentín, Amor y Amistad',[['Rosa roja',12],['Follaje / eucalipto',3],['Peluche pequeño',1],['Chocolates caja x6',1]],7000,85000],
+  ['Girasoles x3','Cumpleaños, flores amarillas',[['Girasol',3],['Follaje / eucalipto',2]],5000,0],
+  ['Girasoles x6','Cumpleaños, flores amarillas',[['Girasol',6],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo flores amarillas','21 de marzo / 21 de septiembre',[['Girasol',3],['Gerbera',5],['Astromelia',5],['Follaje / eucalipto',2]],6000,0],
+  ['Ramo de grado','Grados',[['Girasol',3],['Rosa blanca',6],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo mamá mixto','Día de la Madre',[['Rosa rosada',6],['Lirio',3],['Astromelia',5],['Follaje / eucalipto',3]],9000,0],
+  ['Ramito de claveles','Detalle, Día del Maestro, difuntos',[['Clavel rojo',12],['Follaje / eucalipto',2]],4000,30000],
+  ['Arreglo de condolencia blanco','Condolencias, Semana Santa',[['Lirio',4],['Clavel blanco',10],['Follaje / eucalipto',4]],10000,0],
+];
+function ramosEjemplo(callado){
+  if(!porNombre('Clavel blanco')){const p={id:uid(),activo:true,tipo:'flor',nombre:'Clavel blanco',categoria:'Claveles',porPaquete:20,costoPaquete:16000,costo:800,precio:2000,minimo:10,stock:30};S.products.push(p);mov('entrada',p,30,p.costo,'Ejemplo')}
+  let n=0,falta=[];
+  RAMOS_BASE.forEach(([nombre,ocasion,rec,extra,precio])=>{if(porNombre(nombre))return;
+    const receta=rec.map(([x,c])=>{const q=porNombre(x);if(!q)falta.push(x);return q?{id:q.id,cant:c}:null}).filter(Boolean);if(!receta.length)return;
+    const d={tipo:'ramo',nombre,categoria:'Ramos',ocasion,receta,extra,enCatalogo:true,minimo:0};d.costo=costoRamo(d);d.precio=precio||Math.ceil(d.costo*2.2/1000)*1000;
+    S.products.push({id:uid(),activo:true,stock:0,...d});n++});
+  if(!callado){guardar();alert(n?'Se agregaron '+n+' ramos de ejemplo.'+(falta.length?'\nNo encontré en su inventario: '+[...new Set(falta)].join(', ')+' (esos ramos quedaron sin esa flor).':'')+'\nRevise precios en Inventario → Ramos.':'Ya tiene todos los ramos de ejemplo.');ir('inventario')}
+  return n;
 }
 
 migrar();guardar();
