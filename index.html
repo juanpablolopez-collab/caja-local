@@ -462,7 +462,7 @@ function ajustes(){
 }
 function guardarAjustes(){const p=$('#apn').value.trim();if(p&&p.length<4)return alert('Mínimo 4 números');S.config.tienda=$('#an').value.trim()||'Mi Local';if(p)S.config.pinDuena=p;guardar();$('#titulo').textContent='🌷 '+S.config.tienda;alert('Guardado')}
 function borrarTodo(){if(confirm('¿Borrar TODO? Esto no se puede deshacer. Descargue una copia antes.')&&prompt('Escriba BORRAR para confirmar')==='BORRAR'){S=vacio();guardar();pantallaLogin()}}
-function restaurar(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products)throw 0;if(confirm('¿Reemplazar los datos actuales con esta copia?')){S={...vacio(),...d};
+function restaurar(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products)throw 0;if(confirm('¿Reemplazar los datos actuales con esta copia?')){S={...vacio(),...d};migrar();guardar();alert('Copia restaurada');pantallaLogin()}}catch(e){alert('Archivo no válido')}};r.readAsText(f)}
 /* ============ FACTURAS (escanear y cargar al inventario) ============ */
 let facLineas=[],facImg='';
 function formFactura(){
@@ -639,17 +639,43 @@ function guardarTemporada(i){
   if(i==null)S.seasons.push(t);guardar();cerrar();pedidos();
 }
 
-migrar();guardar();alert('Copia restaurada');pantallaLogin()}}catch(e){alert('Archivo no válido')}};r.readAsText(f)}
 function demo(){
   if(S.products.length&&!confirm('Ya hay productos. ¿Agregar los de ejemplo igual?'))return;
   const add=(o,q)=>{const p={id:uid(),activo:true,stock:0,...o};S.products.push(p);p.stock=q;mov('entrada',p,q,p.costo,'Ejemplo')};
-  add({tipo:'flor',nombre:'Rosa roja',categoria:'Rosas',porPaquete:25,costoPaquete:30000,costo:1200,precio:3000,minimo:15},50);
-  add({tipo:'flor',nombre:'Girasol',categoria:'Girasoles',porPaquete:10,costoPaquete:25000,costo:2500,precio:5000,minimo:5},20);
-  add({tipo:'flor',nombre:'Clavel',categoria:'Claveles',porPaquete:20,costoPaquete:16000,costo:800,precio:2000,minimo:10},40);
-  add({tipo:'producto',nombre:'Labial mate rojo',categoria:'Labiales',costo:9000,precio:18000,minimo:3},12);
-  add({tipo:'producto',nombre:'Peluche pequeño',categoria:'Regalos',costo:11000,precio:16500,minimo:3},8);
-  if(!S.staff.length)S.staff.push({id:uid(),nombre:'Laura (ejemplo)',pin:'1111',pago:'dia',valor:50000,activa:true});
-  guardar();alert('Listo. Empleada de ejemplo: Laura, PIN 1111');ir('inventario');
+  const flor=(nombre,categoria,porPaquete,costoPaquete,precio,minimo,stock)=>add({tipo:'flor',nombre,categoria,porPaquete,costoPaquete,costo:costoPaquete/porPaquete,precio,minimo},stock);
+  const prod=(nombre,categoria,costo,precio,minimo,stock)=>add({tipo:'producto',nombre,categoria,costo,precio,minimo},stock);
+  // Flores: paquete de N flores a X pesos
+  flor('Rosa roja','Rosas',25,30000,3000,15,50);
+  flor('Rosa blanca','Rosas',25,30000,3000,15,25);
+  flor('Rosa rosada','Rosas',25,32000,3200,15,25);
+  flor('Girasol','Girasoles',10,25000,5000,5,20);
+  flor('Clavel rojo','Claveles',20,16000,2000,10,40);
+  flor('Lirio','Lirios',10,35000,7000,5,10);
+  flor('Astromelia','Astromelias',10,12000,2500,5,20);
+  flor('Gerbera','Gerberas',10,15000,3000,5,10);
+  flor('Follaje / eucalipto','Follaje',10,8000,1500,5,20);
+  // Productos de belleza y regalos (por unidad)
+  prod('Labial mate rojo','Labiales',9000,18000,3,12);
+  prod('Labial gloss rosado','Labiales',7500,15000,3,10);
+  prod('Shampoo 340 ml','Cuidado del cabello',11000,16500,3,8);
+  prod('Acondicionador 340 ml','Cuidado del cabello',11000,16500,3,6);
+  prod('Crema corporal 400 ml','Cuidado de la piel',12000,22000,3,6);
+  prod('Esmalte de uñas','Uñas',3500,7000,5,20);
+  prod('Pestañina','Maquillaje',10000,20000,3,5);
+  prod('Base de maquillaje','Maquillaje',18000,32000,2,4);
+  prod('Perfume 50 ml','Perfumes',35000,65000,2,3);
+  prod('Peluche pequeño','Regalos',11000,16500,3,8);
+  prod('Chocolates caja x6','Regalos',8000,15000,3,10);
+  prod('Tarjeta de regalo','Regalos',800,2500,10,40);
+  const chicas=[
+    {nombre:'Laura (ejemplo)',pin:'1111',pago:'dia',valor:50000},
+    {nombre:'Camila (ejemplo)',pin:'2222',pago:'comision',valor:10},
+    {nombre:'Valentina (ejemplo)',pin:'3333',pago:'fijo',valor:0}
+  ];
+  chicas.forEach(c=>{if(!S.staff.some(s=>s.pin===c.pin))S.staff.push({id:uid(),activa:true,...c})});
+  guardar();
+  alert('Listo: 9 flores, 12 productos y 3 empleadas de ejemplo.\n\nPINs:\n• Dueña: '+(S.config.pinDuena==='1234'?'1234':'(el suyo)')+'\n• Laura: 1111 (pago por día)\n• Camila: 2222 (10% comisión)\n• Valentina: 3333 (sueldo fijo)');
+  ir('inventario');
 }
 
 migrar();guardar();
