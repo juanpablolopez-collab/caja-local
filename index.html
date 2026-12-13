@@ -96,6 +96,7 @@ function pantallaLogin(){
    <label>Persona</label><select id="lu">${opts}</select>
    <label>PIN</label><input id="lp" type="password" inputmode="numeric" placeholder="PIN" onkeydown="if(event.key==='Enter')entrar()">
    <br><br><button class="btn" style="width:100%" onclick="entrar()">Entrar</button>
+   ${S.staff.length?'':'<br><br><button class="btn sec" style="width:100%" onclick="demo()">🌸 Probar con datos de ejemplo (chicas y productos)</button>'}
    ${S.config.pinDuena==='1234'?'<p class="muted">Primera vez: el PIN de la dueña es <b>1234</b>. Cámbielo en ⚙️ Ajustes.</p>':''}</div>`;
   setTimeout(()=>$('#lp').focus(),50);
 }
@@ -675,7 +676,7 @@ function demo(){
   chicas.forEach(c=>{if(!S.staff.some(s=>s.pin===c.pin))S.staff.push({id:uid(),activa:true,...c})});
   guardar();
   alert('Listo: 9 flores, 12 productos y 3 empleadas de ejemplo.\n\nPINs:\n• Dueña: '+(S.config.pinDuena==='1234'?'1234':'(el suyo)')+'\n• Laura: 1111 (pago por día)\n• Camila: 2222 (10% comisión)\n• Valentina: 3333 (sueldo fijo)');
-  ir('inventario');
+  if(U)ir('inventario');else pantallaLogin();
 }
 
 migrar();guardar();
