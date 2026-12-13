@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#d6336c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>Flores & Belleza — Caja e Inventario</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Caja">
+<title>Caja e Inventario</title>
 <style>
   :root{--rosa:#d6336c;--rosa2:#fde8ef;--verde:#2b8a3e;--rojo:#c92a2a;--gris:#868e96;--borde:#e9ecef;--fondo:#fff8fa}
   *{box-sizing:border-box}
@@ -54,6 +59,11 @@
   .grupo.flores{background:#ffdeeb;color:#a61e4d}.grupo.productos{background:#e5dbff;color:#5f3dc4}
   .prod.ramo{border-left:6px solid #f08c00}.tag.ramo{background:#fff3bf;color:#b35c00}.grupo.ramos{background:#fff3bf;color:#b35c00}
   .prod small.det{display:block;font-size:12px;line-height:1.3;margin:2px 0}
+  .ficha{border:2px dashed #f08c00;border-radius:14px;padding:12px;margin:8px 0;background:#fffbf0;break-inside:avoid}
+  .ficha h4{margin:0 0 6px;font-size:17px}.ficha ul{margin:6px 0;padding-left:20px}.ficha li{margin:3px 0;font-size:16px}
+  input.cant{width:64px;padding:5px;text-align:center;font-weight:700}
+  .ios{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));background:#212529;color:#fff;border-radius:14px;padding:12px 14px;z-index:30;font-size:14px;box-shadow:0 8px 24px #0005}
+  @media print{header,nav,.noprint{display:none!important}.modal-bg{position:static;background:none}.modal{max-height:none}.ficha{border-color:#999;background:#fff}}
   @media(max-width:600px){body{font-size:15px;padding-bottom:env(safe-area-inset-bottom)}header{position:sticky;top:0;z-index:8;padding-top:max(10px,env(safe-area-inset-top))}header h1{font-size:17px}nav{top:56px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{white-space:nowrap;padding:10px 12px}main{padding:10px}.cols{grid-template-columns:1fr!important}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.prod{padding:12px 9px;min-height:86px}.card{padding:12px;margin-bottom:9px}table{font-size:13px}th,td{padding:7px 5px}.row>*{min-width:95px}.btn{padding:10px 12px}.login{margin:22px auto}}
 </style>
 </head>
@@ -176,7 +186,7 @@ function pintarCarrito(){
    <label>Nota (opcional)</label><input id="cn" placeholder="Ej: ramo para domicilio">
    <p class="total">Total: <span id="ct">${$$(sub)}</span></p>
    <div class="row"><button class="btn sec" onclick="carrito=[];pintarCarrito()">Vaciar</button><button class="btn ok" onclick="cobrar()">✔ Cobrar</button></div>`
-   :'<p class="muted">Toque los productos para agregarlos. Para un ramo, agregue cada flor que lleva y ponga el precio final del ramo.</p>'}`;
+   :'<p class="muted">Toque los productos para agregarlos. Los ramos ya traen su receta y se descuentan solas las flores. Para un ramo especial, agregue cada flor suelta y ponga el precio final.</p>'}`;
   const cf=$('#cf');if(cf)cf.oninput=()=>$('#ct').textContent=$$(cf.value?num(cf.value):sub);
 }
 function cobrar(){
@@ -194,8 +204,9 @@ function cobrar(){
       return{productId:p.id,nombre:p.nombre,tipo:'ramo',cant:l.cant,precio:l.precio,costo,receta:rec}}
     p.stock-=l.cant;mov('venta',p,-l.cant,p.costo,'');return{productId:p.id,nombre:p.nombre,tipo:p.tipo,cant:l.cant,precio:l.precio,costo:p.costo}});
   S.sales.push({id:uid(),t:Date.now(),dia:dia(),items,subtotal:sub,total,pago:$('#cm').value,vendedoraId:vend.id,vendedora:vend.nombre,nota:$('#cn').value,registro:U.nombre});
+  const armar=items.filter(i=>i.tipo==='ramo').map(i=>fichaRamo(P(i.productId)||{nombre:i.nombre,receta:i.receta},i.cant)).join('');
   guardar();exportarCatalogo();carrito=[];
-  modal(`<h3>✅ Venta registrada</h3><p class="total">${$$(total)}</p><button class="btn" onclick="cerrar();vender()">Nueva venta</button>`);
+  modal(`<h3>✅ Venta registrada</h3><p class="total">${$$(total)}</p>${armar?'<p><b>Para armar:</b></p>'+armar:''}<button class="btn" onclick="cerrar();vender()">Nueva venta</button>`);
 }
 
 /* ============ INVENTARIO ============ */
@@ -209,6 +220,7 @@ function inventario(){
      ${d?'<button class="btn" onclick="formProducto()">＋ Producto nuevo</button><button class="btn" style="background:#f08c00" onclick="formProducto(null,\'ramo\')">💐 Ramo nuevo</button>':''}
      
      ${d?'<button class="btn" onclick="formFactura()">🧾 Cargar factura</button>':''}
+     <button class="btn sec" onclick="fichasRamos()">📋 Recetas de ramos</button>
      <button class="btn sec" onclick="formEntrada()">📥 Llegó mercancía</button>
      <button class="btn mal" onclick="formMerma()">🥀 Registrar dañadas</button>
      <select onchange="filtroI=this.value;inventario()"><option value="todos">Todo</option><option value="ramo" ${filtroI==='ramo'?'selected':''}>💐 Ramos</option><option value="flor" ${filtroI==='flor'?'selected':''}>🌷 Flores</option><option value="producto" ${filtroI==='producto'?'selected':''}>🧴 Productos</option></select></div>
@@ -250,19 +262,30 @@ function formRamo(id){
    <label>Para qué ocasión (se ve en el catálogo)</label><input id="ro" value="${esc(p.ocasion||'')}" placeholder="Ej: Amor, cumpleaños, grados">
    <label>Qué lleva (flores y productos del inventario)</label><div id="rrec"></div>
    <div class="row"><select id="radd">${S.products.filter(q=>q.activo!==false&&q.tipo!=='ramo').sort((a,b)=>(a.tipo!=='flor')-(b.tipo!=='flor')||a.nombre.localeCompare(b.nombre)).map(q=>`<option value="${q.id}">${q.tipo==='flor'?'🌹':'🧴'} ${esc(q.nombre)}</option>`).join('')}</select>
-     <button class="btn sec" style="flex:0 0 auto" onclick="const v=$('#radd').value;if(!v)return;const e=recetaTmp.find(r=>r.id===v);if(e)e.cant++;else recetaTmp.push({id:v,cant:1});pintarReceta()">＋ Agregar</button></div>
+     <input id="rqty" class="cant" style="flex:0 0 70px;min-width:70px" inputmode="numeric" value="1" aria-label="Cuántas lleva">
+     <button class="btn sec" style="flex:0 0 auto" onclick="agregarAReceta()">＋ Agregar</button></div>
+   <p class="muted" style="margin:4px 0">Escoja la flor, escriba cuántas lleva (ej: 12) y toque Agregar. Puede corregir el número en la lista.</p>
    <label>Papel, cinta, base, mano de obra (costo extra)</label><input id="rx" inputmode="numeric" value="${p.extra||0}" oninput="pintarReceta()">
    <label>Precio de venta</label><input id="rp" inputmode="numeric" value="${p.precio||''}" oninput="pintarReceta()">
    <p id="rres" class="hint" style="background:#fff3bf"></p>
    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rcat" style="width:auto" ${p.enCatalogo!==false?'checked':''}> Mostrar en el catálogo para clientes</label>
    <br><div class="row">${id?`<button class="btn mal" onclick="borrarProducto('${id}')">Eliminar</button>`:''}<button class="btn sec" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarRamo('${id||''}')">Guardar</button></div>
-   <p class="muted">Al vender el ramo se descuentan solas las flores que lleva.</p>`);
+   <p class="muted">Esta es la receta estándar: cada vez que se venda este ramo se descuentan solas esas cantidades del inventario, y quien lo arme ve exactamente qué lleva.</p>
+   ${id?`<button class="btn sec" style="width:100%" onclick="duplicarRamo('${id}')">📄 Duplicar para hacer otro tamaño</button>`:''}`);
   pintarReceta();
 }
+function agregarAReceta(){const v=$('#radd').value;if(!v)return;const c=Math.max(1,Math.round(num($('#rqty').value)||1));const e=recetaTmp.find(r=>r.id===v);if(e)e.cant+=c;else recetaTmp.push({id:v,cant:c});$('#rqty').value=1;pintarReceta()}
+function totalFlores(rec){return (rec||[]).reduce((a,r)=>{const q=P(r.id);return a+(q&&q.tipo==='flor'?r.cant:0)},0)}
+function duplicarRamo(id){const p=P(id);const nombre=prompt('Nombre del nuevo ramo (después ajuste las cantidades):',p.nombre+' (grande)');if(!nombre)return;const c={...JSON.parse(JSON.stringify(p)),id:uid(),nombre:nombre.trim()};S.products.push(c);guardar();cerrar();formRamo(c.id)}
+function fichaRamo(p,cant){cant=cant||1;const tf=totalFlores(p.receta);return `<div class="ficha"><h4>💐 ${cant>1?cant+' × ':''}${esc(p.nombre)}</h4>${p.ocasion?`<small class="muted">${esc(p.ocasion)}</small>`:''}<ul>${(p.receta||[]).map(r=>{const q=P(r.id);return q?`<li><b>${r.cant*cant}</b> ${esc(q.nombre)}</li>`:''}).join('')}</ul>${tf?`<small class="muted">Total de flores: ${tf*cant}</small>`:''}</div>`}
+function fichasRamos(){const l=S.products.filter(p=>p.tipo==='ramo'&&p.activo!==false).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  modal(`<h3>📋 Recetas de ramos</h3><p class="muted noprint">Así se arma cada ramo. Muéstrelo a quien arme o imprímalo.</p>
+   ${l.length?l.map(p=>fichaRamo(p)).join(''):'<p class="muted">Aún no hay ramos. Créelos con 💐 Ramo nuevo.</p>'}
+   <div class="row noprint"><button class="btn sec" onclick="cerrar()">Cerrar</button><button class="btn" onclick="window.print()">🖨 Imprimir</button></div>`)}
 function pintarReceta(){
-  $('#rrec').innerHTML=recetaTmp.length?`<table>${recetaTmp.map((r,i)=>{const q=P(r.id);return q?`<tr><td>${esc(q.nombre)}<br><small class=muted>${$$(q.costo)} c/u · hay ${q.stock}</small></td><td><div class="qty"><button onclick="recetaTmp[${i}].cant--;if(recetaTmp[${i}].cant<=0)recetaTmp.splice(${i},1);pintarReceta()">−</button><b style="min-width:26px;text-align:center">${r.cant}</b><button onclick="recetaTmp[${i}].cant++;pintarReceta()">+</button></div></td><td class="num">${$$(q.costo*r.cant)}</td></tr>`:''}).join('')}</table>`:'<p class="muted">Todavía no lleva nada. Escoja abajo y toque “Agregar”.</p>';
+  $('#rrec').innerHTML=recetaTmp.length?`<table>${recetaTmp.map((r,i)=>{const q=P(r.id);return q?`<tr><td>${esc(q.nombre)}<br><small class=muted>${$$(q.costo)} c/u · hay ${q.stock}</small></td><td><div class="qty"><button onclick="recetaTmp[${i}].cant--;if(recetaTmp[${i}].cant<=0)recetaTmp.splice(${i},1);pintarReceta()">−</button><input class="cant" inputmode="numeric" value="${r.cant}" onchange="const v=Math.round(num(this.value));if(v>0)recetaTmp[${i}].cant=v;else recetaTmp.splice(${i},1);pintarReceta()"><button onclick="recetaTmp[${i}].cant++;pintarReceta()">+</button></div></td><td class="num">${$$(q.costo*r.cant)}</td></tr>`:''}).join('')}</table>`:'<p class="muted">Todavía no lleva nada. Escoja abajo y toque “Agregar”.</p>';
   const x=num($('#rx').value),pr=num($('#rp').value),c=costoRamo({receta:recetaTmp,extra:x});
-  $('#rres').innerHTML=`Costo del ramo: <b>${$$(c)}</b> · Precio sugerido (x2,2): <b>${$$(Math.ceil(c*2.2/1000)*1000)}</b>${pr?`<br>Con su precio gana <b>${$$(pr-c)}</b> (${Math.round((pr-c)/pr*100)}%)`:''}`;
+  $('#rres').innerHTML=`${totalFlores(recetaTmp)?`Lleva <b>${totalFlores(recetaTmp)} flores</b> · `:''}Con lo que hay alcanza para <b>${recetaTmp.length?stockRamo({receta:recetaTmp}):0}</b><br>Costo del ramo: <b>${$$(c)}</b> · Precio sugerido (x2,2): <b>${$$(Math.ceil(c*2.2/1000)*1000)}</b>${pr?`<br>Con su precio gana <b>${$$(pr-c)}</b> (${Math.round((pr-c)/pr*100)}%)`:''}`;
 }
 function guardarRamo(id){
   const nombre=$('#rn').value.trim();if(!nombre)return alert('Ponga el nombre');if(!recetaTmp.length)return alert('Agregue al menos una flor');
@@ -515,18 +538,18 @@ function ajustes(){
    <label>Horario (opcional)</label><input id="ahor" value="${esc(S.config.horario||'')}" placeholder="Lun a sáb 8am–7pm">
    <br><br><button class="btn" onclick="guardarAjustes()">Guardar</button></div>
    <div class="card"><h3 style="margin-top:0">💐 Catálogo para clientes</h3><p class="muted">Los clientes ven ramos y productos, arman su pedido y se lo mandan por WhatsApp. El mensaje trae un enlace: ábralo aquí y el pedido queda cargado en Vender. <b>No muestra costos.</b></p>
-   <div class="row"><a class="btn" href="catalogo.html" target="_blank" style="text-align:center;text-decoration:none">👁 Ver catálogo</a><button class="btn sec" onclick="exportarCatalogo()">⬇ Descargar catalogo.json</button><button class="btn sec" onclick="ramosEjemplo()">💐 Cargar ramos de ejemplo</button></div>
+   <div class="row"><a class="btn" href="catalogo.html" target="_blank" style="text-align:center;text-decoration:none">👁 Ver catálogo</a><button class="btn sec" onclick="exportarCatalogo(true)">⬇ Descargar catalogo.json</button><button class="btn sec" onclick="ramosEjemplo()">💐 Cargar ramos de ejemplo</button></div>
    <p class="muted">Para que los clientes vean sus productos desde cualquier celular: toque <b>Descargar catalogo.json</b> y súbalo al repositorio de GitHub (Add file → Upload files) o envíemelo. Cada vez que cambie precios, repita el paso.</p></div>
    <div class="card"><h3 style="margin-top:0">💾 Copia de seguridad</h3><p class="muted">Los datos se guardan en ESTE navegador de ESTE equipo. Descargue una copia cada semana para no perder nada.</p>
    <div class="row"><button class="btn ok" onclick="descargar('respaldo_'+dia()+'.json',JSON.stringify(S),'application/json')">⬇ Descargar copia</button>
    <label class="btn sec" style="text-align:center;margin:0">⬆ Restaurar copia<input type="file" accept=".json" style="display:none" onchange="restaurar(this.files[0])"></label></div></div>
    <div class="card"><h3 style="margin-top:0">Datos de prueba</h3><div class="row"><button class="btn sec" onclick="demo()">Cargar ejemplo</button><button class="btn mal" onclick="borrarTodo()">Borrar todo</button></div></div>`;
 }
-function exportarCatalogo(){
+function exportarCatalogo(bajar){
   const items=S.products.filter(p=>p.activo!==false&&p.enCatalogo!==false&&(p.tipo==='ramo'||p.tipo==='producto'||p.enCatalogo)).map(p=>({nombre:p.nombre,tipo:p.tipo,precio:p.precio,categoria:p.categoria||'',ocasion:p.ocasion||'',detalle:p.tipo==='ramo'?detalleRamo(p):'',foto:p.foto||'',stock:hay(p)}));
   const data={tienda:S.config.tienda,whatsapp:S.config.whatsapp||'',direccion:S.config.direccion||'',horario:S.config.horario||'',actualizado:dia(),items};
   localStorage.setItem(CAT_KEY,JSON.stringify(data));
-  descargar('catalogo.json',JSON.stringify(data,null,1),'application/json');
+  if(bajar===true)descargar('catalogo.json',JSON.stringify(data,null,1),'application/json');
 }
 function guardarAjustes(){S.config.whatsapp=$('#awa').value.replace(/\D/g,'');S.config.direccion=$('#adir').value.trim();S.config.horario=$('#ahor').value.trim();const p=$('#apn').value.trim();if(p&&p.length<4)return alert('Mínimo 4 números');S.config.tienda=$('#an').value.trim()||'';if(p)S.config.pinDuena=p;guardar();exportarCatalogo();$('#titulo').textContent='🌷 '+S.config.tienda;alert('Guardado')}
 function borrarTodo(){if(confirm('¿Borrar TODO? Esto no se puede deshacer. Descargue una copia antes.')&&prompt('Escriba BORRAR para confirmar')==='BORRAR'){S=vacio();guardar();exportarCatalogo();pantallaLogin()}}
@@ -785,7 +808,8 @@ function ramosEjemplo(callado){
   return n;
 }
 
-migrar();guardar();
+function avisoIphone(){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const inst=navigator.standalone||matchMedia('(display-mode: standalone)').matches;if(!ios||inst||localStorage.getItem('fb_ios_ok'))return;const d=document.createElement('div');d.className='ios';d.innerHTML='<b>📲 Instalar en el iPhone</b><br>En Safari toque <b>Compartir</b> (cuadro con flecha ⬆️) → <b>Agregar a pantalla de inicio</b> → <b>Agregar</b>.<div style="text-align:right;margin-top:6px"><button class="btn sm" onclick="localStorage.setItem(\'fb_ios_ok\',1);this.closest(\'.ios\').remove()">Entendido</button></div>';document.body.appendChild(d)}
+migrar();guardar();avisoIphone();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 pantallaLogin();
 </script>
