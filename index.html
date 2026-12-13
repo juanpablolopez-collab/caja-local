@@ -516,7 +516,7 @@ function ajustes(){
    <br><br><button class="btn" onclick="guardarAjustes()">Guardar</button></div>
    <div class="card"><h3 style="margin-top:0">💐 Catálogo para clientes</h3><p class="muted">Los clientes ven ramos y productos, arman su pedido y se lo mandan por WhatsApp. El mensaje trae un enlace: ábralo aquí y el pedido queda cargado en Vender. <b>No muestra costos.</b></p>
    <div class="row"><a class="btn" href="catalogo.html" target="_blank" style="text-align:center;text-decoration:none">👁 Ver catálogo</a><button class="btn sec" onclick="exportarCatalogo()">⬇ Descargar catalogo.json</button><button class="btn sec" onclick="ramosEjemplo()">💐 Cargar ramos de ejemplo</button></div>
-   <p class="muted">Para actualizar el catálogo en este mismo celular, guarde los cambios y toque “Descargar catalogo.json”; después puede enviarlo a los clientes. La app recuerda aquí la última versión. Sus datos no se comparten automáticamente entre dispositivos.</p></div>
+   <p class="muted">Para que los clientes vean sus productos desde cualquier celular: toque <b>Descargar catalogo.json</b> y súbalo al repositorio de GitHub (Add file → Upload files) o envíemelo. Cada vez que cambie precios, repita el paso.</p></div>
    <div class="card"><h3 style="margin-top:0">💾 Copia de seguridad</h3><p class="muted">Los datos se guardan en ESTE navegador de ESTE equipo. Descargue una copia cada semana para no perder nada.</p>
    <div class="row"><button class="btn ok" onclick="descargar('respaldo_'+dia()+'.json',JSON.stringify(S),'application/json')">⬇ Descargar copia</button>
    <label class="btn sec" style="text-align:center;margin:0">⬆ Restaurar copia<input type="file" accept=".json" style="display:none" onchange="restaurar(this.files[0])"></label></div></div>
