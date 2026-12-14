@@ -1,5 +1,5 @@
-// Permite abrir la app sin internet una vez instalada (solo funciona en HTTPS)
-const C='caja-local-v4';
+﻿// Permite abrir la app sin internet una vez instalada (solo funciona en HTTPS)
+const C='caja-local-v5';
 const ARCHIVOS=['./','./index.html','./manifest.webmanifest','./icon.svg','./catalogo.html','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(ARCHIVOS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});

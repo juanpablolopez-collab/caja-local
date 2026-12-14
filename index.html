@@ -26,7 +26,7 @@
   .btn{background:var(--rosa);color:#fff;border:0;padding:10px 14px;border-radius:10px;font-weight:600}
   .btn.sec{background:#fff;color:var(--rosa);border:1px solid var(--rosa)}
   .btn.ok{background:var(--verde)} .btn.mal{background:var(--rojo)} .btn.sm{padding:6px 10px;font-size:14px}
-  input,select,textarea{font:inherit;padding:9px;border:1px solid #ced4da;border-radius:8px;width:100%}
+  input,select,textarea{font:inherit;font-size:16px;padding:9px;border:1px solid #ced4da;border-radius:8px;width:100%}
   label{display:block;font-size:14px;color:#495057;margin:8px 0 3px}
   .card{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:14px;margin-bottom:12px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -796,6 +796,29 @@ const RAMOS_BASE=[
   ['Ramo mamá mixto','Día de la Madre',[['Rosa rosada',6],['Lirio',3],['Astromelia',5],['Follaje / eucalipto',3]],9000,0],
   ['Ramito de claveles','Detalle, Día del Maestro, difuntos',[['Clavel rojo',12],['Follaje / eucalipto',2]],4000,30000],
   ['Arreglo de condolencia blanco','Condolencias, Semana Santa',[['Lirio',4],['Clavel blanco',10],['Follaje / eucalipto',4]],10000,0],
+  // --- Rosas por color y tamaño ---
+  ['Ramo 6 rosas blancas','Amor, Aniversario, Grados',[['Rosa blanca',6],['Follaje / eucalipto',2]],5000,0],
+  ['Ramo 12 rosas blancas','Aniversario, Grados, Condolencias',[['Rosa blanca',12],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo 6 rosas rosadas','Amor, Cumpleaños, Día de la Madre',[['Rosa rosada',6],['Follaje / eucalipto',2]],5000,0],
+  ['Ramo 12 rosas rosadas','Cumpleaños, Día de la Madre, Amistad',[['Rosa rosada',12],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo 24 rosas rosadas','Día de la Madre, Aniversario',[['Rosa rosada',24],['Follaje / eucalipto',4]],12000,0],
+  ['Ramo 12 rosas bicolor (rojas y blancas)','Amor, Aniversario',[['Rosa roja',6],['Rosa blanca',6],['Follaje / eucalipto',3]],7000,0],
+  ['Ramo 24 rosas mixtas','Amor, Aniversario, Cumpleaños',[['Rosa roja',8],['Rosa blanca',8],['Rosa rosada',8],['Follaje / eucalipto',4]],12000,0],
+  ['Ramo gigante 50 rosas rojas','Amor, Aniversario, pedida de mano',[['Rosa roja',50],['Follaje / eucalipto',8]],20000,0],
+  // --- Ocasiones ---
+  ['Aniversario 18 rosas + chocolates','Aniversario, Amor',[['Rosa roja',18],['Follaje / eucalipto',4],['Chocolates caja x6',1]],9000,0],
+  ['Cumpleaños alegre','Cumpleaños',[['Gerbera',6],['Astromelia',5],['Girasol',2],['Follaje / eucalipto',3]],6000,0],
+  ['Cumpleaños con peluche','Cumpleaños, Amistad',[['Rosa rosada',6],['Astromelia',3],['Follaje / eucalipto',2],['Peluche pequeño',1]],6000,0],
+  ['Mamá rosas y lirios','Día de la Madre',[['Rosa rosada',8],['Lirio',4],['Follaje / eucalipto',3]],9000,0],
+  ['Grado girasoles y rosas rojas','Grados',[['Girasol',4],['Rosa roja',6],['Follaje / eucalipto',3]],7000,0],
+  ['Condolencia rosas blancas y lirios','Condolencias',[['Rosa blanca',12],['Lirio',4],['Clavel blanco',8],['Follaje / eucalipto',4]],12000,0],
+  ['Bienvenida bebé','Nacimiento',[['Rosa rosada',6],['Rosa blanca',6],['Follaje / eucalipto',3],['Peluche pequeño',1]],6000,0],
+  ['Pronta recuperación','Recuperación, hospital',[['Girasol',4],['Gerbera',4],['Astromelia',3],['Follaje / eucalipto',2],['Tarjeta de regalo',1]],6000,0],
+  ['Amistad girasoles y astromelias','Amor y amistad, Amistad',[['Girasol',3],['Astromelia',6],['Follaje / eucalipto',2]],5000,0],
+  // --- Detalles económicos ---
+  ['Detalle 3 rosas','Detalle, Amor y amistad',[['Rosa roja',3],['Follaje / eucalipto',1]],3000,0],
+  ['Detalle girasol + tarjeta','Detalle, Cumpleaños',[['Girasol',1],['Follaje / eucalipto',1],['Tarjeta de regalo',1]],2000,0],
+  ['Detalle 6 claveles','Detalle, Día del Maestro',[['Clavel rojo',6],['Follaje / eucalipto',1]],2500,0],
 ];
 function ramosEjemplo(callado){
   if(!porNombre('Clavel blanco')){const p={id:uid(),activo:true,tipo:'flor',nombre:'Clavel blanco',categoria:'Claveles',porPaquete:20,costoPaquete:16000,costo:800,precio:2000,minimo:10,stock:30};S.products.push(p);mov('entrada',p,30,p.costo,'Ejemplo')}
